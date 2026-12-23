@@ -8,7 +8,7 @@ import (
 
 type InvoiceItem struct {
 	ID          uuid.UUID `gorm:"type:uuid;primaryKey" db:"id" json:"id" validate:"required,uuid"`
-	InvoiceID   uuid.UUID `gorm:"type:uuid" db:"invoice_id" json:"invoice_id" validate:"required,uuid"`
+	InvoiceID   uuid.UUID `gorm:"type:uuid;index:idx_invoice_items_invoice_id" db:"invoice_id" json:"invoice_id" validate:"required,uuid"`
 	Description string    `db:"description" json:"description" validate:"required"`
 	Quantity    float64   `db:"quantity" json:"quantity" validate:"gte=0"`
 	Rate        Money     `gorm:"type:decimal(19,4)" db:"rate" json:"rate"`
@@ -21,7 +21,7 @@ type Payment struct {
 	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
 	UserID         uuid.UUID  `gorm:"type:uuid" db:"user_id" json:"user_id" validate:"required,uuid"`
 	OrgID          uuid.UUID  `gorm:"type:uuid;index" db:"org_id" json:"org_id"`
-	InvoiceID      uuid.UUID  `gorm:"type:uuid" db:"invoice_id" json:"invoice_id" validate:"required,uuid"`
+	InvoiceID      uuid.UUID  `gorm:"type:uuid;index:idx_payments_invoice_id" db:"invoice_id" json:"invoice_id" validate:"required,uuid"`
 	Amount         Money      `gorm:"type:decimal(19,4)" db:"amount" json:"amount"`
 	Method         string     `db:"method" json:"method" validate:"lte=50"`
 	PaidOn         *time.Time `db:"paid_on" json:"paid_on"`

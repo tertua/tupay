@@ -322,4 +322,25 @@ var migrations = []Migration{
 			return db.Migrator().DropTable(&models.UserTOTP{})
 		},
 	},
+	{
+		Version:     28,
+		Description: "payments.invoice_id and invoice_items.invoice_id indexes",
+		// Forward: AutoMigrate creates both indexes from the model tags; the
+		// paid-subquery on every invoice list and the per-invoice item fetch
+		// filter by these columns. Down drops them so a rollback to 27 leaves
+		// the schema the previous binary expects.
+		Down: func(db *gorm.DB) error {
+			if db.Migrator().HasIndex(&models.Payment{}, "idx_payments_invoice_id") {
+				if err := db.Migrator().DropIndex(&models.Payment{}, "idx_payments_invoice_id"); err != nil {
+					return err
+				}
+			}
+			if db.Migrator().HasIndex(&models.InvoiceItem{}, "idx_invoice_items_invoice_id") {
+				if err := db.Migrator().DropIndex(&models.InvoiceItem{}, "idx_invoice_items_invoice_id"); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	},
 }
