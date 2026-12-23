@@ -10,15 +10,11 @@ import { NAV } from "./navItems";
 import { MobileNav } from "./MobileNav";
 
 const ROW_BASE =
-  "relative flex items-center h-11 w-11 rounded-2xl overflow-hidden " +
-  "group-hover/sidebar:w-[200px] " +
-  "transition-[width,background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]";
+  "relative flex items-center h-11 w-full rounded-2xl overflow-hidden " +
+  "transition-[background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]";
 
 const LABEL_BASE =
-  "text-sm font-medium whitespace-nowrap pr-4 " +
-  "opacity-0 -translate-x-1 " +
-  "transition-[opacity,transform] duration-200 ease-out " +
-  "group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-hover/sidebar:delay-100";
+  "text-sm font-medium whitespace-nowrap pr-4";
 
 // href = cross-entry link (the admin console lives in admin.html, so it is a full page load, not a NavLink transition).
 function NavItem({ to, href, icon: Icon, labelKey }) {
@@ -84,43 +80,30 @@ export function Sidebar() {
     <>
     <aside
       className={cn(
-        "group/sidebar hidden md:flex shrink-0 h-[calc(100vh-32px)] sticky top-4 ml-4",
+        "hidden md:flex shrink-0 h-[calc(100vh-32px)] sticky top-4 ml-4",
         "flex-col items-center justify-between py-5 rounded-3xl",
         "bg-[var(--surface)] border border-[var(--border)] shadow-card overflow-hidden",
-        "w-[88px] hover:w-[248px]",
-        "transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+        "w-[248px]",
       )}
     >
-      <div className="flex flex-col items-center gap-6 w-full">
-        <div
-          className={cn(
-            "flex items-center h-14 w-14 group-hover/sidebar:w-[200px]",
-            "transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-          )}
-        >
+      <div className="flex flex-col items-center gap-6 w-full px-5">
+        <div className="flex items-center h-14 w-full">
           <div className="h-12 w-12 flex items-center justify-center shrink-0">
             <AILogo label={appName} />
           </div>
-          <span
-            className={cn(
-              "ml-2 font-display text-base font-semibold text-[var(--ink)] whitespace-nowrap",
-              "opacity-0 -translate-x-1",
-              "transition-[opacity,transform] duration-200 ease-out",
-              "group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-hover/sidebar:delay-100",
-            )}
-          >
+          <span className="ml-2 font-display text-base font-semibold text-[var(--ink)] whitespace-nowrap">
             {appName}
           </span>
         </div>
 
-        <nav className="flex flex-col items-center gap-1.5">
+        <nav className="flex flex-col gap-1.5 w-full">
           {NAV.map((item) => (
             <NavItem key={item.to} {...item} />
           ))}
         </nav>
       </div>
 
-      <div className="flex flex-col items-center gap-2 w-full">
+      <div className="flex flex-col gap-2 w-full px-5">
         {user?.role === "admin" && (
           <NavItem href="/admin" icon={ShieldCheck} labelKey="admin.console" />
         )}

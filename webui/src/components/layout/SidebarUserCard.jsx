@@ -7,8 +7,7 @@ export function UserCard({ user, logout, t }) {
   return (
     <div
       className={cn(
-        "flex items-center h-12 mt-1 w-10 group-hover/sidebar:w-[200px] overflow-hidden",
-        "transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+        "flex items-center h-12 mt-1 w-full overflow-hidden",
       )}
     >
       <div
@@ -18,9 +17,6 @@ export function UserCard({ user, logout, t }) {
       <div
         className={cn(
           "ml-3 min-w-0 flex-1",
-          "opacity-0 -translate-x-1",
-          "transition-[opacity,transform] duration-200 ease-out",
-          "group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-hover/sidebar:delay-100",
         )}
       >
         <div className="text-sm font-semibold text-[var(--ink)] truncate">
@@ -33,7 +29,7 @@ export function UserCard({ user, logout, t }) {
         )}
       </div>
       <button type="button" onClick={logout} title={t("sidebar.logOut")} aria-label={t("sidebar.logOut")}
-        className="shrink-0 h-8 w-8 rounded-full hidden group-hover/sidebar:flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger)]/10 transition-colors">
+        className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger)]/10 transition-colors">
         <LogOut size={15} />
       </button>
     </div>
