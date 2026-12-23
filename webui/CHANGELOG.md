@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v2.5.2] - 2026-12-23
+
+### Added
+- Second factor (TOTP) + step-up: schema rollback and gateway project
+  key/secret rotation now require a code and a single-use step-up token.
+  Enrolled accounts must submit the code at login, a replayed code inside its
+  window is rejected, and the TOTP secret is sealed at rest.
+- A 58mm thermal-print receipt action on the paid invoice detail page:
+  renders a compact receipt document in a new window and opens the browser
+  print dialog, so a thermal printer works without a PDF change.
+- Under-minimum crypto methods no longer vanish from the public pay page —
+  they stay listed, marked `below_minimum` with the provider's real minimum,
+  while intent creation still enforces the amount guard.
+- Per-account sign-in lockout: after `AUTH_LOCKOUT_THRESHOLD` bad passwords a
+  login answers 429 with `Retry-After`, the window doubling per further
+  failure up to `AUTH_LOCKOUT_MAX_SECONDS`; counters are keyed on an email
+  hash so unknown addresses throttle identically (no enumeration), and a
+  successful sign-in or password reset clears them.
+
+### Changed
+- Gateway project `webhook_url` now passes the same endpoint guard as
+  notification endpoints on create and update, so a loopback/private/link-local
+  target can no longer be stored and POSTed by the outbox worker.
+- User notification webhook secrets are sealed at rest (AES-256-GCM) like
+  gateway project secrets; the outbox opens the secret only at send time, and
+  an unreadable secret fails delivery instead of sending an unsigned event.
+- Go is pinned to 1.27.3 in `go.mod` and both Dockerfiles; routine dependency
+  bumps across the gomod and bun groups.
+- The active nav item is tinted with the brand accent, and auth placeholder
+  texts come from i18n instead of hardcoded strings.
+- Database: `payments.invoice_id` and `invoice_items.invoice_id` gain named
+  indexes (schema v28), removing full scans from the paid-amount subquery on
+  every invoice list and the per-invoice item fetch.
+
+### Fixed
+- Double-payment race: `POST /payments` now locks the invoice row and reads
+  the paid balance inside the transaction that inserts the row, so two
+  concurrent payments can no longer exceed the total (2×60 on a 100 invoice
+  leaves one row and one 400).
+- TOTP codes are single-use under concurrency: step claiming is a
+  compare-and-set on `last_used_step`, and step-up tokens are consumed by
+  exactly one request (Redis GETDEL / lock-held delete).
+- TOTP status fails closed on a DB error (a factor can no longer be silently
+  skipped), and the step-up endpoint honors the sign-in lockout it feeds.
+
+### Security
+- zstd panic DoS in `github.com/klauspost/compress` (CVE-2026-116591 /
+  GHSA-fpmh-frq8-7rj8, high): a crafted ~27 KB two-block zstd frame crashed
+  `DecodeAll` and the streaming decoder with an out-of-range slice index
+  instead of a decode error. Fixed in v1.20.2; the indirect dependency is
+  bumped to v1.20.3.
+
 ## [v2.5.1] - 2026-10-15
 
 ### Added
