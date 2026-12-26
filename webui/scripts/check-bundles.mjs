@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const root = path.resolve(import.meta.dirname, "..");
 const sourceRoot = path.join(root, "src");
@@ -8,15 +9,97 @@ const distRoot = path.join(root, "dist", "assets");
 const baselinePath = path.join(root, "bundle-baseline.json");
 const strict = process.env.BUNDLE_BUDGET === "strict";
 
-const pdfImportAllowlist = new Set([
-  "components/invoice/InvoiceDocument.jsx",
-  "components/invoice/InvoicePdfDownloadContent.jsx",
-]);
-const chartImportAllowlist = new Set([
-  "components/dashboard/DashboardCharts.jsx",
-  "components/clients/ClientCharts.jsx",
-  "components/reports/ReportsCharts.jsx",
-]);
+// Both boundaries below are about real module imports. Scanning the raw file
+// text with includes() instead flagged prose — a comment in
+// src/lib/receiptDocument.js says "deliberately not @react-pdf/renderer" — and
+// turned the strict gate red on a commit that imported nothing. Match module
+// specifiers only, the same way scripts/check-no-provider-imports.mjs does.
+const BOUNDARIES = [
+  {
+    specifier: "@react-pdf/renderer",
+    allowlist: new Set([
+      "components/invoice/InvoiceDocument.jsx",
+      "components/invoice/InvoicePdfDownloadContent.jsx",
+    ]),
+    violation: (file) => `PDF import is outside the on-demand boundary: src/${file}`,
+  },
+  {
+    specifier: "recharts",
+    allowlist: new Set([
+      "components/dashboard/DashboardCharts.jsx",
+      "components/clients/ClientCharts.jsx",
+      "components/reports/ReportsCharts.jsx",
+    ]),
+    violation: (file) => `Recharts import is outside the chart pages: src/${file}`,
+  },
+];
+
+const SPECIFIER_PATTERNS = [
+  /\bfrom\s*["']([^"'\n]+)["']/g, // import ... from "x" / export ... from "x"
+  /\bimport\s*["']([^"'\n]+)["']/g, // side-effect import "x"
+  /\bimport\s*\(\s*["']([^"'\n]+)["']\s*\)/g, // dynamic import("x")
+  /\brequire\s*\(\s*["']([^"'\n]+)["']\s*\)/g, // require("x")
+];
+
+// stripComments blanks out // and /* */ comments while tracking string state,
+// so a quote inside a comment cannot leak an "import" into the scan.
+export function stripComments(source) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (quote) {
+      out += ch;
+      if (ch === "\\") {
+        out += next ?? "";
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i += 1;
+      out += "\n";
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i += 1;
+      i += 1;
+      out += " ";
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+// importSpecifiers returns every module specifier a file actually references.
+export function importSpecifiers(source) {
+  const code = stripComments(source);
+  const specifiers = new Set();
+  for (const pattern of SPECIFIER_PATTERNS) {
+    for (const match of code.matchAll(pattern)) specifiers.add(match[1]);
+  }
+  return specifiers;
+}
+
+// boundaryViolations reports the boundaries a single file breaks. A subpath of
+// a guarded package (e.g. "recharts/es6") counts as the package itself.
+export function boundaryViolations(relative, source) {
+  const specifiers = [...importSpecifiers(source)];
+  const hit = (pkg) => specifiers.some((s) => s === pkg || s.startsWith(`${pkg}/`));
+  return BOUNDARIES.filter((b) => !b.allowlist.has(relative) && hit(b.specifier)).map((b) =>
+    b.violation(relative)
+  );
+}
 
 async function filesIn(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -36,14 +119,7 @@ function relativeSource(file) {
 async function checkImports() {
   const violations = [];
   for (const file of await filesIn(sourceRoot)) {
-    const relative = relativeSource(file);
-    const content = await readFile(file, "utf8");
-    if (content.includes("@react-pdf/renderer") && !pdfImportAllowlist.has(relative)) {
-      violations.push(`PDF import is outside the on-demand boundary: src/${relative}`);
-    }
-    if (/from\s+["']recharts["']/.test(content) && !chartImportAllowlist.has(relative)) {
-      violations.push(`Recharts import is outside the chart pages: src/${relative}`);
-    }
+    violations.push(...boundaryViolations(relativeSource(file), await readFile(file, "utf8")));
   }
   return violations;
 }
@@ -125,4 +201,8 @@ async function main() {
   if (strict && (violations.length || budgetViolations.length)) process.exitCode = 1;
 }
 
-await main();
+// Imported by check-bundles.test.js for the boundary helpers; only a direct run
+// reads dist/ and sets the exit code.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}
