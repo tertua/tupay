@@ -131,7 +131,7 @@ func createRelayIntent(c fiber.Ctx) error {
 	if err != nil {
 		return utils.Fail(c, fiber.StatusInternalServerError, "failed to create order", nil)
 	}
-	created, err := gw.CreateTransaction(c.Context(), spec.request(orderID, input.CustomerEmail, input.CustomerPhone, method))
+	created, err := gateway.Charge(c.Context(), gw, spec.request(orderID, input.CustomerEmail, input.CustomerPhone, method))
 	if err != nil {
 		if swap {
 			claim.Status = models.GatewayStatusFailed
@@ -140,10 +140,7 @@ func createRelayIntent(c fiber.Ctx) error {
 				logger.L().Warn("relay intent claim store failed", "order_id", claim.OrderID, "err", serr)
 			}
 		}
-		if errors.Is(err, gateway.ErrNotConfigured) {
-			return utils.Fail(c, fiber.StatusNotImplemented, "payment gateway is not configured", nil)
-		}
-		return utils.Fail(c, fiber.StatusBadGateway, "failed to create gateway transaction", nil)
+		return chargeFailure(c, err)
 	}
 	raw, merr := json.Marshal(input)
 	if merr != nil {

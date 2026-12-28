@@ -25,6 +25,12 @@ above), so consumers can migrate without parsing provider-specific strings.
 `gross_amount_idr` is an integer number of fiat minor units; fractional crypto
 amounts use `amount_decimal` with `currency`.
 
+Under load the relay caps concurrent provider charges (`GATEWAY_MAX_CONCURRENT_CHARGES`).
+When every slot is busy past the wait window, the intent answers `429` with a
+`Retry-After` header; retry the same request with the same `Idempotency-Key`
+(and `external_order_id`) and it will either replay the stored intent or charge
+once — it never charges twice.
+
 ## Currency conversion
 
 Providers are not required to support every invoice currency (Midtrans is

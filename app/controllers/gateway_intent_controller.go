@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -177,12 +176,9 @@ func CreateInvoiceIntent(c fiber.Ctx) error {
 		return utils.Fail(c, fiber.StatusInternalServerError, "failed to create order", nil)
 	}
 	orderID := localOrderID(invoice.InvoiceNumber, suffix)
-	created, err := gw.CreateTransaction(c.Context(), spec.request(orderID, "", "", ""))
+	created, err := gateway.Charge(c.Context(), gw, spec.request(orderID, "", "", ""))
 	if err != nil {
-		if errors.Is(err, gateway.ErrNotConfigured) {
-			return utils.Fail(c, fiber.StatusNotImplemented, "payment gateway is not configured", nil)
-		}
-		return utils.Fail(c, fiber.StatusBadGateway, "failed to create gateway transaction", nil)
+		return chargeFailure(c, err)
 	}
 	now := time.Now()
 	txn := &models.GatewayTransaction{

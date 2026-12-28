@@ -507,6 +507,11 @@ make db.restore FILE=<path|latest>  # replace DB from a snapshot (stop the backe
 - Retry transient errors: 3x, 50ms doubling backoff
 - Row locking: `FOR UPDATE` di settlement atomicity
 
+**Provider charge concurrency**
+- Semua jalur intent (relay, sesi, pay page) lewat satu gate proses `gateway.Charge`: maksimal `GATEWAY_MAX_CONCURRENT_CHARGES` panggilan `CreateTransaction` bersamaan, jadi lonjakan payer tidak membuka panggilan provider tanpa batas (provider lalu membalas 429 dan semua intent gagal berbarengan).
+- Slot penuh → request menunggu sampai `GATEWAY_CHARGE_WAIT_MILLISECONDS`, lalu dijawab `429` + `Retry-After`. Retry aman karena `Idempotency-Key`/claim order id membuat intent yang sama tidak pernah dicharge dua kali.
+- Batas ini per proses: dengan beberapa instance, batas efektif = nilai env × jumlah instance (satu instance + Redis = batas global).
+
 **Background Jobs**
 - Worker poll: 10s interval, batch 20
 - Async: mail, webhook delivery, reconcile

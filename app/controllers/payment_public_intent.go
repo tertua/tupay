@@ -113,15 +113,15 @@ func createPublicGatewayIntent(c fiber.Ctx, db database.Queries, link models.Pay
 		if payCurrency != "" {
 			req.PayCurrency = strings.ToUpper(strings.TrimSpace(payCurrency))
 		}
-		created, err := gw.CreateTransaction(c.Context(), req)
+		created, err := gateway.Charge(c.Context(), gw, req)
 		if err != nil {
 			claim.Status = models.GatewayStatusFailed
 			claim.UpdatedAt = time.Now()
 			if serr := db.SaveTransaction(claim); serr != nil {
 				logger.L().Warn("public gateway intent claim store failed", "order_id", claim.OrderID, "err", serr)
 			}
-			if errors.Is(err, gateway.ErrNotConfigured) {
-				return utils.Fail(c, fiber.StatusNotImplemented, "payment gateway is not configured", nil)
+			if errors.Is(err, gateway.ErrChargeBusy) || errors.Is(err, gateway.ErrNotConfigured) {
+				return chargeFailure(c, err)
 			}
 			if errors.Is(err, gateway.ErrAmountBelowMinimum) {
 				return utils.Fail(c, fiber.StatusBadRequest, "payment amount is below the gateway minimum", fiber.Map{"code": "amount_below_minimum"})

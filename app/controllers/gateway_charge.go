@@ -1,11 +1,43 @@
 package controllers
 
 import (
+	"errors"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/shopspring/decimal"
+	"github.com/tertua/tupay/pkg/configs"
+	"github.com/tertua/tupay/pkg/utils"
 	"github.com/tertua/tupay/platform/gateway"
 )
+
+// chargeBusy answers 429 when the provider-charge gate stayed saturated for
+// the whole wait window, hinting that window so clients (relay consumers, the
+// pay page) retry instead of hammering the provider.
+func chargeBusy(c fiber.Ctx) error {
+	wait := configs.Get().Gateway.ChargeWait()
+	secs := int((wait + time.Second - 1) / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	c.Set("Retry-After", strconv.Itoa(secs))
+	return utils.Fail(c, fiber.StatusTooManyRequests, "gateway charge capacity is busy, retry shortly", nil)
+}
+
+// chargeFailure maps a failed provider charge onto the shared API contract:
+// a saturated gate is a retryable 429, an unconfigured gateway a 501, and
+// everything else a provider-side 502.
+func chargeFailure(c fiber.Ctx, err error) error {
+	if errors.Is(err, gateway.ErrChargeBusy) {
+		return chargeBusy(c)
+	}
+	if errors.Is(err, gateway.ErrNotConfigured) {
+		return utils.Fail(c, fiber.StatusNotImplemented, "payment gateway is not configured", nil)
+	}
+	return utils.Fail(c, fiber.StatusBadGateway, "failed to create gateway transaction", nil)
+}
 
 // chargeSpec is the provider-ready amount for one intent, plus the audit data
 // needed to settle the source invoice later.

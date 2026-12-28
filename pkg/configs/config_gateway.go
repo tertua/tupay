@@ -15,6 +15,15 @@ type GatewayConfig struct {
 	RetryBaseSec             int // GATEWAY_RETRY_BASE_SECONDS
 	RetryMaxSec              int // GATEWAY_RETRY_MAX_SECONDS
 	WebhookRetryMinutes      int // WEBHOOK_RETRY_MINUTES
+	MaxConcurrentCharges     int // GATEWAY_MAX_CONCURRENT_CHARGES
+	ChargeWaitMs             int // GATEWAY_CHARGE_WAIT_MILLISECONDS
+}
+
+// ChargeWait is how long an intent waits for a free provider-charge slot
+// before the API answers 429. Milliseconds, because a few hundred is a
+// meaningful window and every knob must stay a positive integer.
+func (g GatewayConfig) ChargeWait() time.Duration {
+	return time.Duration(g.ChargeWaitMs) * time.Millisecond
 }
 
 // APITimeout is the per-request timeout for gateway API operations.
@@ -70,5 +79,7 @@ func loadGateway(intEnv func(string, int) int) GatewayConfig {
 		RetryBaseSec:             intEnv("GATEWAY_RETRY_BASE_SECONDS", 1),
 		RetryMaxSec:              intEnv("GATEWAY_RETRY_MAX_SECONDS", 30),
 		WebhookRetryMinutes:      intEnv("WEBHOOK_RETRY_MINUTES", 5),
+		MaxConcurrentCharges:     intEnv("GATEWAY_MAX_CONCURRENT_CHARGES", 20),
+		ChargeWaitMs:             intEnv("GATEWAY_CHARGE_WAIT_MILLISECONDS", 3000),
 	}
 }
