@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v2.5.3] - 2026-12-30
+
+### Added
+- Gateway relay invoices created with status `sent` now auto-mint their public
+  payment link in the same request, so `POST /api/gateway/invoices` returns
+  `payment_link` (`token` and `/pay/<token>` URL) immediately. Draft invoices
+  stay without a link, and link creation is best-effort so it never fails
+  invoice creation.
+- Provider charge concurrency is capped per process via
+  `GATEWAY_MAX_CONCURRENT_CHARGES` across every intent path (relay, session,
+  public pay page). A burst of payers waits up to
+  `GATEWAY_CHARGE_WAIT_MILLISECONDS` for a slot, then receives 429 with
+  `Retry-After` instead of tripping provider rate limits together.
+
+### Changed
+- The app sidebar stays permanently expanded at 248px with labels, app name,
+  user identity and logout always visible, removing the hover-rail jumpiness.
+- Go is pinned to 1.27.5 in `go.mod` and both Dockerfiles to match the builder
+  images' `GOTOOLCHAIN=local`.
+
+### Fixed
+- Bundle boundary check now scans module specifiers instead of raw file text,
+  so prose mentioning `@react-pdf/renderer` in a comment no longer turns
+  `check:bundles:strict` red while real imports remain enforced.
+
 ## [v2.5.2] - 2026-12-23
 
 ### Added
