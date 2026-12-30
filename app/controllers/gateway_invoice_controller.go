@@ -102,6 +102,12 @@ func CreateGatewayInvoice(c fiber.Ctx) error {
 		}
 		return utils.Fail(c, fiber.StatusInternalServerError, "failed to create invoice", nil)
 	}
+	// Sent invoices mint their public payment link in the same request, so the
+	// caller gets a payable URL immediately. Best-effort: a link failure never
+	// fails invoice creation; the owner can still share manually.
+	if invoice.Status == models.InvoiceStatusSent {
+		_, _ = ensurePaymentLink(*db, project.OrgID, *invoice)
+	}
 	return gatewayInvoiceResponse(c, *db, project.OrgID, *invoice, fiber.StatusCreated)
 }
 

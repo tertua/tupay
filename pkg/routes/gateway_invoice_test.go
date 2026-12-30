@@ -20,13 +20,30 @@ func runGatewayInvoiceFlow(t *testing.T, app *fiber.App, apiKey string) {
 	created := decodeBody(t, resp)["invoice"].(map[string]interface{})
 	assert.Equal(t, "order-invoice-1", created["external_id"])
 	assert.Equal(t, "sent", created["status"])
+	link, ok := created["payment_link"].(map[string]interface{})
+	require.True(t, ok, "sent gateway invoice should carry payment_link")
+	token, _ := link["token"].(string)
+	require.NotEmpty(t, token)
+	assert.Equal(t, "/pay/"+token, link["url"])
 	resp.Body.Close()
 
-	// Idempotent replay: same key returns same invoice.
+	// Idempotent replay: same key returns same invoice and same payment link.
 	resp = doGatewayRequest(t, app, "POST", "/api/gateway/invoices", baseBody, headers, nil)
 	require.Equal(t, 201, resp.StatusCode)
 	replayed := decodeBody(t, resp)["invoice"].(map[string]interface{})
 	assert.Equal(t, created["id"], replayed["id"])
+	replayedLink, ok := replayed["payment_link"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, token, replayedLink["token"])
+	resp.Body.Close()
+
+	// Draft invoices stay without a payment link.
+	resp = doGatewayRequest(t, app, "POST", "/api/gateway/invoices",
+		`{"external_id":"draft-invoice-1","status":"draft","currency":"IDR","customer":{"external_id":"customer-1","name":"PT Invoice Test"},"items":[{"description":"Subscription","quantity":1,"rate":"150000"}]}`,
+		map[string]string{"X-Api-Key": apiKey, "Idempotency-Key": "invoice-create-draft"}, nil)
+	require.Equal(t, 201, resp.StatusCode)
+	draft := decodeBody(t, resp)["invoice"].(map[string]interface{})
+	assert.Nil(t, draft["payment_link"])
 	resp.Body.Close()
 
 	// Duplicate external_id with different key returns 409.
